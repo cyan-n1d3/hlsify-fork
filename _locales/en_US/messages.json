@@ -1,12 +1,12 @@
 {
   "addonName": {
-    "message": "HLSify"
+    "message": "HLSify++ HLS Native extension"
   },
   "addonDescription": {
-    "message": "Automatically use hls.js when sites try to play m3u8 playlists."
+    "message": "Enhances HLS playback by fixing broken videos with hls.js and providing a modern player for .m3u8 stream links."
   },
   "addonAuthorsList": {
-    "message": "Thomas Wisniewski <twisniewski@mozilla.com>"
+    "message": "Thomas Wisniewski, faridzfr"
   },
   "hlsjsLoaded": {
     "message": "hls.js loaded"
