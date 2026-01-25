@@ -1,21 +1,31 @@
-HLSify
+# HLSify++ HLS Native extension
 
-Detects when sites try and fail to play an HLS stream, then dynamically loads
-and uses hls.js [1] to decode the video in-place (and autoplay it, if that is
-what the page was attempting).
+This extension enhances HLS (HTTP Live Streaming) playback in your browser, integrating features from the original HLSify and Native HLS extensions with modern enhancements.
 
-Also combines the ability from the Native HLS extension [2] to intercept user
-attempts to visit a URL ending in .m3u8 (an HLS stream), and redirects that
-tab to the built-in Firefox video player, using hls.js to decode the video.
+## Features
 
-No configuration necessary; this addon operates passively, listening for any
-video error events for HLS streams, and for requests to navigate to .m3u8 URLs.
-If the browser natively supports HLS streams, the native player will be used
-instead.
+- **In-page Playback Fix:** Detects when sites fail to play an HLS stream, then dynamically loads [hls.js][1] to decode and play the video in-place. Autoplay is preserved.
 
-Notes on required permissions:
-- "Access your data for all sites" because we do not know ahead of time which
-  sites will use HLS, and so we must be able to detect it when it happens.
+- **Direct `.m3u8` Link Handling:** Intercepts navigation to `.m3u8` URLs and redirects them to a custom player page for a seamless viewing experience. This is based on the [Native HLS extension][2].
 
-[1] https://github.com/dailymotion/hls.js
-[2] https://addons.mozilla.org/en-US/firefox/addon/native_hls_playback/
+- **Modern Player UI:** Utilizes [Plyr.io][3] for a clean, accessible, and customizable media player when handling direct `.m3u8` links.
+
+- **Enhanced Subtitle Support:** Enjoy better compatibility and rendering for subtitles, powered by the Plyr player.
+
+No configuration is required; the extension operates passively. If your browser natively supports HLS, its built-in player will be utilized for in-page playback.
+
+## Permissions
+
+- **"Access your data for all sites"**: Required to detect HLS playback failures on any site.
+
+## Credits
+
+This is a fork building upon:
+- The original HLSify extension
+- [hls.js][1]
+- [Native HLS extension][2]
+- [Plyr.io][3]
+
+[1]: https://github.com/video-dev/hls.js
+[2]: https://addons.mozilla.org/en-US/firefox/addon/native_hls_playback/
+[3]: https://github.com/sampotts/plyr

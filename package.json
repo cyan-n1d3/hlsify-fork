@@ -1,0 +1,24 @@
+{
+  "name": "hlsify-fork",
+  "version": "1.0.0",
+  "description": "This extension enhances HLS (HTTP Live Streaming) playback in your browser, integrating features from the original HLSify and Native HLS extensions with modern enhancements.",
+  "main": "background.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cyan-n1d3/hlsify-fork.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/cyan-n1d3/hlsify-fork/issues"
+  },
+  "homepage": "https://github.com/cyan-n1d3/hlsify-fork#readme",
+  "dependencies": {
+    "hls.js": "^1.6.15"
+  }
+}

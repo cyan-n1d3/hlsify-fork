@@ -1,70 +1,185 @@
-const addonName = browser.i18n.getMessage("addonName");
-const messagePlayerRecoveryAttempt = browser.i18n.getMessage("playerRecoveryAttempt");
-const messagePlayerAudioCodecSwapRecoveryAttempt = browser.i18n.getMessage("playerAudioCodecSwapRecoveryAttempt");
-const messagePlayerRecoveryAttemptFailed = browser.i18n.getMessage("playerRecoveryAttemptFailed");
-const messagePlayerNetworkError = browser.i18n.getMessage("playerNetworkError");
-const messagePlayerUnrecoverableError = browser.i18n.getMessage("playerUnrecoverableError");
+document.addEventListener("DOMContentLoaded", () => {
+    const initialVideo = document.getElementById("player");
+    const streamUrl = window.location.href.split("#")[1];
+    const subtitleInput = document.getElementById("subtitle-input");
+    
+    let hls = null;
 
-let hls;
-let debug;
-let recoverDecodingErrorDate;
-let recoverSwapAudioCodecDate;
+    const plyrConfig = {
+        controls: [
+            'play-large', 'play', 'progress', 'current-time',
+            'duration', 'mute', 'volume', 'captions',
+            'settings', 'pip', 'airplay', 'fullscreen'
+        ],
+        settings: ['captions', 'quality', 'speed'],
+        captions: { active: true, update: true, language: 'en' },
+        quality: { default: 'Auto', options: ['Auto'], forced: true, onChange: null },
+        keyboard: { focused: true, global: true },
+        iconUrl: 'plyr.svg'
+    };
 
-function handleMediaError(hls) {
-  var now = performance.now();
-  if (!recoverDecodingErrorDate || (now - recoverDecodingErrorDate) > 3000) {
-    recoverDecodingErrorDate = performance.now();
-    console.warn(`${addonName}: ${messagePlayerRecoveryAttempt}`);
-    hls.recoverMediaError();
-  } else {
-    if(!recoverSwapAudioCodecDate || (now - recoverSwapAudioCodecDate) > 3000) {
-      recoverSwapAudioCodecDate = performance.now();
-      console.warn(`${addonName}: ${messagePlayerAudioCodecSwapRecoveryAttempt}`);
-      hls.swapAudioCodec();
-      hls.recoverMediaError();
-    } else {
-      console.error(`${addonName}: ${messagePlayerRecoveryAttemptFailed}`);
+    const player = new Plyr(initialVideo, plyrConfig);
+    window.player = player; 
+
+    function loadHls(url) {
+        if (hls) {
+            hls.destroy();
+            hls = null;
+        }
+
+        const video = player.media;
+
+        if (Hls.isSupported()) {
+            hls = new Hls({
+                debug: false,
+                enableWorker: true,
+                lowLatencyMode: true,
+            });
+
+            hls.loadSource(url);
+            hls.attachMedia(video);
+
+            hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                if (player.playing) player.play();
+            });
+
+            hls.on(Hls.Events.LEVEL_LOADED, (event, data) => {
+                const availableQualities = hls.levels.map((l) => l.height);
+                const uniqueQualities = [...new Set(availableQualities)].sort((a, b) => b - a);
+                
+                if (!uniqueQualities.includes('Auto')) uniqueQualities.unshift('Auto');
+
+                player.config.quality = {
+                    default: 'Auto',
+                    options: uniqueQualities,
+                    forced: true,
+                    onChange: (newQuality) => {
+                        if (newQuality === 'Auto') {
+                            hls.currentLevel = -1;
+                        } else {
+                            hls.currentLevel = hls.levels.findIndex((l) => l.height === newQuality);
+                        }
+                    },
+                };
+            });
+
+            hls.on(Hls.Events.ERROR, function (event, data) {
+                if (data.fatal) {
+                    switch (data.type) {
+                        case Hls.ErrorTypes.NETWORK_ERROR:
+                            hls.startLoad();
+                            break;
+                        case Hls.ErrorTypes.MEDIA_ERROR:
+                            hls.recoverMediaError();
+                            break;
+                        default:
+                            hls.destroy();
+                            break;
+                    }
+                }
+            });
+
+        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+            video.src = url;
+        }
     }
-  }
-}
 
-function playM3U8(url) {
-  document.title = url;
+    player.on('ready', () => {
+        if (document.querySelector('.plyr__custom-upload')) return;
 
-  let video = document.getElementById("video");
-  if (hls) {
-    hls.destroy();
-  }
-  hls = new Hls({debug});
-  hls.on(Hls.Events.ERROR, (event, data) => {
-    console.error(`${addonName}: ${browser.i18n.getMessage("playerError", [data.type])}`, data.details);
-    if (data.fatal) {
-      switch(data.type) {
-        case Hls.ErrorTypes.MEDIA_ERROR:
-          handleMediaError(hls);
-          break;
-        case Hls.ErrorTypes.NETWORK_ERROR:
-          console.error(`${addonName}: ${messagePlayerNetworkError}`);
-          break;
-        default:
-          console.error(`${addonName}: ${messagePlayerUnrecoverableError}`);
-          hls.destroy();
-          break;
-      }
+        const uploadBtn = document.createElement('button');
+        uploadBtn.type = 'button';
+        uploadBtn.className = 'plyr__controls__item plyr__control plyr__custom-upload';
+        uploadBtn.setAttribute('data-plyr-tooltip', 'Upload Subtitles');
+        uploadBtn.setAttribute('aria-label', 'Upload Subtitles');
+        uploadBtn.innerHTML = `
+            <svg role="presentation" focusable="false" viewBox="0 0 24 24" fill="currentColor" height="18px" width="18px">
+                 <path d="M14,2H6C4.89,2 4,2.89 4,4V20C4,21.11 4.89,22 6,22H18C19.11,22 20,21.11 20,20V8L14,2M11,15V12H9L12,9L15,12H13V15H11Z" />
+            </svg>
+        `;
+
+        const container = player.elements.container;
+        const settingsBtn = container.querySelector('[data-plyr="settings"]');
+        
+        if (settingsBtn && settingsBtn.parentNode) {
+            settingsBtn.parentNode.insertBefore(uploadBtn, settingsBtn);
+        } else {
+            player.elements.controls.appendChild(uploadBtn);
+        }
+
+        uploadBtn.addEventListener('click', () => {
+            subtitleInput.click();
+        });
+    });
+
+    function srtToVtt(srtText) {
+        let vtt = "WEBVTT\n\n" + srtText
+            .replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2')
+            .replace(/\r\n/g, '\n'); 
+        return vtt;
     }
-  });
-  hls.on(Hls.Events.MANIFEST_PARSED, () => {
-    video.play();
-  });
 
-  var m3u8Url = decodeURIComponent(url);
-  hls.loadSource(m3u8Url);
-  hls.attachMedia(video);
-}
+    subtitleInput.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
 
-function go() {
-  playM3U8(window.location.href.split("#")[1]);
-}
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            let content = event.target.result;
+            
+            if (file.name.toLowerCase().endsWith('.srt')) {
+                content = srtToVtt(content);
+            }
 
-window.addEventListener("DOMContentLoaded", go);
-window.addEventListener("hashchange", go);
+            const blob = new Blob([content], { type: 'text/vtt' });
+            const url = URL.createObjectURL(blob);
+            
+            const currentTime = player.currentTime;
+            const wasPlaying = player.playing;
+
+            const newTrack = {
+                kind: 'captions',
+                label: file.name.replace(/\.[^/.]+$/, "") || 'Uploaded Subtitles',
+                srclang: 'en',
+                src: url,
+                default: true,
+            };
+
+            player.once('ready', () => {
+                loadHls(streamUrl);
+
+                setTimeout(() => {
+                    player.currentTime = currentTime;
+                    
+                    player.toggleCaptions(true);
+                    player.currentTrack = 0;
+
+                    if (wasPlaying) {
+                        const playPromise = player.play();
+                        if(playPromise) playPromise.catch(err => console.log("Auto-resume blocked:", err));
+                    }
+                }, 100);
+            });
+
+            player.source = {
+                type: 'video',
+                title: 'Stream',
+                sources: [
+                    { src: streamUrl, type: 'application/x-mpegURL' }
+                ],
+                tracks: [newTrack],
+            };
+        };
+        
+        reader.readAsText(file);
+    });
+
+    loadHls(streamUrl);
+
+    document.addEventListener('keydown', (e) => {
+        if (document.activeElement.tagName === 'INPUT') return;
+        const key = e.key.toLowerCase();
+        if (key === 'l') player.forward(10);
+        if (key === 'j') player.rewind(10);
+    });
+});

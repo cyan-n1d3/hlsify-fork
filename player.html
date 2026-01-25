@@ -2,11 +2,52 @@
 <html>
 <head>
   <meta charset="UTF-8">
-  <link rel="stylesheet" href="player.css">
-  <script src="hls.js"></script>
-  <script src="player.js"></script>
+  <title>HLS Player</title>
+  <link rel="stylesheet" href="plyr.css">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+    }
+    .plyr {
+      height: 100%;
+      width: 100%;
+    }
+    
+    .plyr__custom-upload {
+        background: transparent;
+        border: 0;
+        border-radius: 4px;
+        color: inherit;
+        cursor: pointer;
+        padding: 7px;
+        transition: background .3s;
+        margin-right: 2px;
+    }
+    .plyr__custom-upload:hover {
+        background: rgba(255, 255, 255, 0.15);
+        color: #fff;
+    }
+    .plyr__custom-upload svg {
+        display: block;
+        height: 18px;
+        width: 18px;
+        fill: currentColor;
+    }
+  </style>
 </head>
 <body>
-  <video id="video" class="zoomed_mode" controls></video>
+
+  <input type="file" id="subtitle-input" accept=".vtt,.srt" style="display: none;">
+
+  <video id="player" controls crossorigin playsinline></video>
+
+  <script src="hls.js"></script>
+  <script src="plyr.js"></script>
+  <script src="player.js"></script>
 </body>
 </html>
