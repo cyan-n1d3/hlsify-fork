@@ -63,7 +63,9 @@ const pageContextLogic = (hlsUrl, msgs) => {
       }
     };
 
-    fetch(hlsUrl)
+    // Start listening right away: a <source> with an unsupported type fails while the
+    // page is still parsing, long before hls.js has finished loading.
+    const hlsReady = fetch(hlsUrl)
       .then(response => response.text())
       .then(scriptText => {
         const modifiedScript = scriptText.replace(/new XMLHttpRequest/g, "new HLSJSXHR");
@@ -73,15 +75,19 @@ const pageContextLogic = (hlsUrl, msgs) => {
         scriptEl.remove();
         return true;
       })
-      .then(() => {
-        setupAutoDetection();
-      })
       .catch(err => console.error(msgs.addonName, msgs.loadError, err));
 
+    setupAutoDetection();
+
     function setupAutoDetection() {
+      const handled = new WeakSet();
+
       function getHLSSource(node) {
         try {
-          if (node.src && new URL(node.src).pathname.toLowerCase().endsWith(".m3u8")) {
+          if (!node.src) return null;
+          const type = (node.getAttribute("type") || "").toLowerCase();
+          if (new URL(node.src).pathname.toLowerCase().endsWith(".m3u8") ||
+              type.includes("mpegurl")) {
             return node.src;
           }
         } catch (e) {}
@@ -89,19 +95,23 @@ const pageContextLogic = (hlsUrl, msgs) => {
       }
 
       document.addEventListener("error", (e) => {
+        if (!(e.target instanceof Element)) return;
         const mediaElement = e.target.closest("video") || e.target.closest("audio");
-        if (!mediaElement) return;
+        if (!mediaElement || handled.has(mediaElement)) return;
         
         if (mediaElement.canPlayType("application/vnd.apple.mpegurl")) return;
 
         const src = getHLSSource(e.target);
         if (!src) return;
 
+        handled.add(mediaElement);
         console.info(`${msgs.addonName}: ${msgs.attempt}`);
 
-        if (window.Hls && Hls.isSupported()) {
-           initHls(mediaElement, src);
-        }
+        hlsReady.then(() => {
+          if (window.Hls && Hls.isSupported()) {
+            initHls(mediaElement, src);
+          }
+        });
       }, true);
     }
 
